@@ -1,0 +1,9 @@
+# pins.pcf
+
+set_io -pullup yes reset 28
+set_io -pullup yes button 38
+
+set_io -pullup yes out[3] 2
+set_io -pullup yes out[2] 46
+set_io -pullup yes out[1] 47
+set_io -pullup yes out[0] 45
