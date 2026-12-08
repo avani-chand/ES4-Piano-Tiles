@@ -3,6 +3,12 @@
 set_io -pullup yes reset 28
 set_io -pullup yes button 38
 
+set_io -pullup yes b1 4
+set_io -pullup yes b2 44
+set_io -pullup yes b3 6
+set_io -pullup yes b4 9
+
+
 set_io -pullup yes out[3] 2
 set_io -pullup yes out[2] 46
 set_io -pullup yes out[1] 47
