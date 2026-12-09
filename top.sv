@@ -36,7 +36,8 @@ module random_note2 (
 
   always_ff @(posedge clk) begin
     if (reset) begin
-      out  <= 4'b0000;
+      // Start with a valid target so the first button press can be checked.
+      out  <= 4'b1000;
       lfsr <= 16'hACE1;
     end else if (sample_tick) begin
       // A 16-bit Galois LFSR provides a synthesizable pseudo-random sequence.
@@ -54,28 +55,37 @@ endmodule
 
 module top (
   input  logic       reset,
-  input  logic       button,
+  input  logic       b1,
+  input  logic       b2,
+  input  logic       b3,
+  input  logic       b4,
   output logic [3:0] out
 );
   logic       clk;
-  logic [1:0] button_sync;
-  logic       button_prev;
-  logic       button_pressed;
+  logic [3:0] button_meta;
+  logic [3:0] button_sync;
+  logic [3:0] button_prev;
+  logic [3:0] button_pressed;
   logic [3:0] note_value;
+  logic       correct_press;
 
-  // Synchronize the asynchronous button input and detect its rising edge.
+  // The board buttons have pull-ups, so a press is a falling edge.
+  // Vector bit order matches the note encoding: b1=1000 through b4=0001.
   always_ff @(posedge clk) begin
     if (reset) begin
-      button_sync   <= 2'b00;
-      button_prev   <= 1'b0;
-      button_pressed <= 1'b0;
+      button_meta    <= 4'b1111;
+      button_sync    <= 4'b1111;
+      button_prev    <= 4'b1111;
+      button_pressed <= 4'b0000;
     end else begin
-      button_sync   <= {button_sync[0], button};
-      button_prev   <= button_sync[1];
-      button_pressed <= button_sync[1] && !button_prev;
+      button_meta    <= {b1, b2, b3, b4};
+      button_sync    <= button_meta;
+      button_prev    <= button_sync;
+      button_pressed <= button_prev & ~button_sync;
     end
   end
 
+  assign correct_press = |(button_pressed & note_value);
 
   SB_HFOSC #(
     .CLKHF_DIV("0b00")
@@ -98,7 +108,7 @@ module top (
   random_note2 note_generator (
     .clk         (clk),
     .reset       (reset),
-    .sample_tick (button_pressed),
+    .sample_tick (correct_press),
     .out         (note_value)
   );
 
