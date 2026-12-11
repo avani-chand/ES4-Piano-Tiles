@@ -13,3 +13,8 @@ set_io -pullup yes out[3] 2
 set_io -pullup yes out[2] 46
 set_io -pullup yes out[1] 47
 set_io -pullup yes out[0] 45
+
+//nesinput
+set_io latch 25
+set_io controller_clk 23 
+set_io data 26
