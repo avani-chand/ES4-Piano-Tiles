@@ -178,7 +178,7 @@ module piano_tiles_vga (
     assign in_score_box = (draw_x >= SCORE_X) && (draw_x < SCORE_X + SCORE_W) &&
                           (draw_y >= SCORE_Y) && (draw_y < SCORE_Y + SCORE_H);
 
-    // Instantiates your existing score.sv ROM module
+    // Instantiates score.sv ROM module
     score u_score_rom (
         .clk  (clk_24mhz),
         .addr (score_addr),
