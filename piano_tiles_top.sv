@@ -1,4 +1,5 @@
 module piano_tiles_top (
+    input logic data
     input  logic [3:0] btn_raw,    // Pins 4, 44, 6, 9 (active-low: pulled up to 1, pressed = 0)
     output logic       hsync,
     output logic       vsync,
