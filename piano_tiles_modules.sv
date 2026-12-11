@@ -234,11 +234,11 @@ endmodule
 
 module nes (
   input logic data,
+  output logic latch,
+  output logic controller_clk,
   output logic [3:0] btn
   );
   
-  logic latch;
-  logic controller_clk;
   logic [7:0] register;
   logic clk;
   logic [20:0] counter;
