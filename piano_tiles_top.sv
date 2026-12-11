@@ -1,6 +1,6 @@
 module piano_tiles_top (
     input logic data
-    input  logic [3:0] btn_raw,    // Pins 4, 44, 6, 9 (active-low: pulled up to 1, pressed = 0)
+    // input  logic [3:0] btn_raw,    // Pins 4, 44, 6, 9 (active-low: pulled up to 1, pressed = 0)
     output logic       hsync,
     output logic       vsync,
     output logic [5:0] vga_rgb
@@ -18,6 +18,7 @@ module piano_tiles_top (
     logic            game_over;
     logic            video_on;
     logic [9:0]      draw_x, draw_y;
+    logic [3:0]      btn;
 
     // Internal 48 MHz Oscillator
     SB_HFOSC #(
@@ -99,6 +100,13 @@ module piano_tiles_top (
         .row_grid  (row_grid),
         .game_over (game_over),
         .vga_rgb   (vga_rgb)
+    );
+
+    //NES input
+    nes (
+        .data(data), 
+        .btn(btn)
+    
     );
 
 endmodule
