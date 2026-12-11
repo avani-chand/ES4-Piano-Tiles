@@ -230,3 +230,55 @@ module piano_tiles_vga (
         end
     end
 endmodule
+
+
+module nes (
+  input logic data,
+  output logic [3:0] btn
+  );
+  
+  logic latch;
+  logic controller_clk;
+  logic [7:0] register;
+  logic clk;
+  logic [20:0] counter;
+
+  logic NESclk;
+  logic [7:0] NEScount;  
+  
+  SB_HFOSC #(
+	.CLKHF_DIV("0b00")
+  ) osc (
+	.CLKHFPU(1'b1), // Power up
+	.CLKHFEN(1'b1), // Enable
+	.CLKHF(clk) // Clock output
+  );
+
+   always_ff @(posedge clk) begin
+            counter <= counter + 1'b1;
+    end
+
+
+    assign NESclk = counter[8];
+    assign NEScount = counter[16:9];
+
+
+always_comb begin
+     if(NEScount == 8'b1) begin
+      latch = 1'b1;
+     end else begin
+      latch = 1'b0;
+     end
+      controller_clk = NEScount < 8'b00001000 ? counter[8] : 1'b0;
+end
+
+always_ff @(posedge controller_clk) begin
+    if (!latch) begin
+        register <= {register[6:0], data};
+    end
+end
+
+assign btn[3:0] = ~register[7:4];
+
+endmodule
+
