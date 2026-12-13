@@ -1,14 +1,14 @@
 module random_note2 (
-    input  wire       clk,
-    input  wire       reset,
-    input  wire       sample_tick,
-    output reg  [3:0] out
+    input wire clk,
+    input wire reset,
+    input wire sample_tick,
+    output reg [3:0] out
 );
     reg [15:0] lfsr;
 
     always @(posedge clk) begin
         if (reset) begin
-            out  <= 4'b0001;
+            out <= 4'b0001;
             lfsr <= 16'hACE1;
         end else if (sample_tick) begin
             lfsr <= (lfsr >> 1) ^ (lfsr[0] ? 16'hB400 : 16'h0000);
@@ -23,25 +23,24 @@ module random_note2 (
 endmodule
 
 module debouncer (
-    input  wire clk,
-    input  wire reset,
-    input  wire btn_in,
-    output reg  btn_out
+    input wire clk,
+    input wire reset,
+    input wire btn_in,
+    output reg btn_out
 );
     reg [17:0] counter;
-    reg        sync_0;
-    reg        sync_1;
+    reg sync_0;
+    reg sync_1;
 
     always @(posedge clk) begin
         if (reset) begin
-            sync_0  <= 1'b0;
-            sync_1  <= 1'b0;
+            sync_0 <= 1'b0;
+            sync_1 <= 1'b0;
             counter <= 18'd0;
             btn_out <= 1'b0;
         end else begin
             sync_0 <= btn_in;
             sync_1 <= sync_0;
-
             if (sync_1 == btn_out) begin
                 counter <= 18'd0;
             end else begin
@@ -56,31 +55,31 @@ module debouncer (
 endmodule
 
 module piano_tiles_core (
-    input  wire        clk,
-    input  wire        reset,
-    input  wire [3:0]  btn,
-    input  wire [3:0]  rand_one_hot,
-    output reg  [15:0] row_grid,
-    output reg  [1:0]  game_state,
-    output reg  [11:0] score,
-    output reg  [11:0] high_score,
-    output reg  [5:0]  time_left,
-    output reg         is_new_high,
-    output reg         correct_hit
+    input wire clk,
+    input wire reset,
+    input wire [3:0] btn,
+    input wire [3:0] rand_one_hot,
+    output reg [15:0] row_grid,
+    output reg [1:0] game_state,
+    output reg [11:0] score,
+    output reg [11:0] high_score,
+    output reg [5:0] time_left,
+    output reg is_new_high,
+    output reg correct_hit
 );
-    localparam STATE_START   = 2'd0;
-    localparam STATE_PLAY    = 2'd1;
+    localparam STATE_START = 2'd0;
+    localparam STATE_PLAY = 2'd1;
     localparam STATE_PENALTY = 2'd2;
-    localparam STATE_END     = 2'd3;
+    localparam STATE_END = 2'd3;
 
     localparam ONE_SEC_CYCLES = 25'd24_000_000;
     localparam TWO_SEC_CYCLES = 26'd48_000_000;
 
-    reg  [3:0]  btn_prev;
-    wire [3:0]  btn_pulse;
-    reg  [24:0] sec_cnt;
-    reg  [25:0] penalty_cnt;
-    reg  [11:0] prev_high_score;
+    reg [3:0] btn_prev;
+    wire [3:0] btn_pulse;
+    reg [24:0] sec_cnt;
+    reg [25:0] penalty_cnt;
+    reg [11:0] prev_high_score;
 
     always @(posedge clk) begin
         if (reset)
@@ -92,37 +91,36 @@ module piano_tiles_core (
 
     always @(posedge clk) begin
         if (reset) begin
-            game_state      <= STATE_START;
-            row_grid        <= {4'b1000, 4'b0010, 4'b0100, 4'b0001};
-            score           <= 12'd0;
-            high_score      <= 12'd0;
+            game_state <= STATE_START;
+            row_grid <= {4'b1000, 4'b0010, 4'b0100, 4'b0001};
+            score <= 12'd0;
+            high_score <= 12'd0;
             prev_high_score <= 12'd0;
-            time_left       <= 6'd60;
-            sec_cnt         <= 25'd0;
-            penalty_cnt     <= 26'd0;
-            is_new_high     <= 1'b0;
-            correct_hit     <= 1'b0;
+            time_left <= 6'd60;
+            sec_cnt <= 25'd0;
+            penalty_cnt <= 26'd0;
+            is_new_high <= 1'b0;
+            correct_hit <= 1'b0;
         end else begin
-            correct_hit <= 1'b0;   // default: one-cycle pulse
+            correct_hit <= 1'b0;
             case (game_state)
                 STATE_START: begin
                     if (btn_pulse != 4'b0000) begin
-                        row_grid        <= {4'b1000, 4'b0010, 4'b0100, 4'b0001};
-                        score           <= 12'd0;
+                        row_grid <= {4'b1000, 4'b0010, 4'b0100, 4'b0001};
+                        score <= 12'd0;
                         prev_high_score <= high_score;
-                        is_new_high     <= 1'b0;
-                        time_left       <= 6'd60;
-                        sec_cnt         <= 25'd0;
-                        penalty_cnt     <= 26'd0;
-                        game_state      <= STATE_PLAY;
+                        is_new_high <= 1'b0;
+                        time_left <= 6'd60;
+                        sec_cnt <= 25'd0;
+                        penalty_cnt <= 26'd0;
+                        game_state <= STATE_PLAY;
                     end
                 end
-
                 STATE_PLAY, STATE_PENALTY: begin
                     if (sec_cnt == ONE_SEC_CYCLES - 25'd1) begin
                         sec_cnt <= 25'd0;
                         if (time_left <= 6'd1) begin
-                            time_left  <= 6'd0;
+                            time_left <= 6'd0;
                             game_state <= STATE_END;
                         end else begin
                             time_left <= time_left - 6'd1;
@@ -130,21 +128,19 @@ module piano_tiles_core (
                     end else begin
                         sec_cnt <= sec_cnt + 25'd1;
                     end
-
                     if (!(sec_cnt == ONE_SEC_CYCLES - 25'd1 && time_left <= 6'd1)) begin
                         if (game_state == STATE_PENALTY) begin
                             if (penalty_cnt >= TWO_SEC_CYCLES - 26'd1) begin
                                 penalty_cnt <= 26'd0;
-                                game_state  <= STATE_PLAY;
+                                game_state <= STATE_PLAY;
                             end else begin
                                 penalty_cnt <= penalty_cnt + 26'd1;
                             end
                         end else begin
                             if (btn_pulse != 4'b0000) begin
                                 if (btn_pulse == row_grid[3:0]) begin
-                                    row_grid    <= {rand_one_hot, row_grid[15:4]};
+                                    row_grid <= {rand_one_hot, row_grid[15:4]};
                                     correct_hit <= 1'b1;
-
                                     if (score < 12'd999) begin
                                         score <= score + 12'd1;
                                         if ((score + 12'd1) > high_score) begin
@@ -156,19 +152,17 @@ module piano_tiles_core (
                                     end
                                 end else begin
                                     penalty_cnt <= 26'd0;
-                                    game_state  <= STATE_PENALTY;
+                                    game_state <= STATE_PENALTY;
                                 end
                             end
                         end
                     end
                 end
-
                 STATE_END: begin
                     if (btn_pulse != 4'b0000) begin
                         game_state <= STATE_START;
                     end
                 end
-
                 default: game_state <= STATE_START;
             endcase
         end
@@ -176,25 +170,25 @@ module piano_tiles_core (
 endmodule
 
 module vga_sync (
-    input  wire       clk_24mhz,
-    input  wire       reset,
-    output wire       hsync,
-    output wire       vsync,
-    output wire       video_on,
+    input wire clk_24mhz,
+    input wire reset,
+    output wire hsync,
+    output wire vsync,
+    output wire video_on,
     output wire [9:0] draw_x,
     output wire [9:0] draw_y
 );
     localparam H_VISIBLE = 640;
-    localparam H_FRONT   = 16;
-    localparam H_SYNC    = 96;
-    localparam H_BACK    = 48;
-    localparam H_TOTAL   = 800;
+    localparam H_FRONT = 16;
+    localparam H_SYNC = 96;
+    localparam H_BACK = 48;
+    localparam H_TOTAL = 800;
 
     localparam V_VISIBLE = 480;
-    localparam V_FRONT   = 10;
-    localparam V_SYNC    = 2;
-    localparam V_BACK    = 33;
-    localparam V_TOTAL   = 525;
+    localparam V_FRONT = 10;
+    localparam V_SYNC = 2;
+    localparam V_BACK = 33;
+    localparam V_TOTAL = 525;
 
     reg [9:0] h_count;
     reg [9:0] v_count;
@@ -216,25 +210,25 @@ module vga_sync (
         end
     end
 
-    assign hsync    = ~((h_count >= H_VISIBLE + H_FRONT) && (h_count < H_VISIBLE + H_FRONT + H_SYNC));
-    assign vsync    = ~((v_count >= V_VISIBLE + V_FRONT) && (v_count < V_VISIBLE + V_FRONT + V_SYNC));
+    assign hsync = ~((h_count >= H_VISIBLE + H_FRONT) && (h_count < H_VISIBLE + H_FRONT + H_SYNC));
+    assign vsync = ~((v_count >= V_VISIBLE + V_FRONT) && (v_count < V_VISIBLE + V_FRONT + V_SYNC));
     assign video_on = (h_count < H_VISIBLE) && (v_count < V_VISIBLE);
-    assign draw_x   = h_count;
-    assign draw_y   = v_count;
+    assign draw_x = h_count;
+    assign draw_y = v_count;
 endmodule
 
 module bin_to_bcd (
-    input  wire        clk,
-    input  wire [11:0] bin,
-    output reg  [3:0]  hundreds,
-    output reg  [3:0]  tens,
-    output reg  [3:0]  ones
+    input wire clk,
+    input wire [11:0] bin,
+    output reg [3:0] hundreds,
+    output reg [3:0] tens,
+    output reg [3:0] ones
 );
     reg [11:0] rem_h;
-    reg [7:0]  rem_t;
+    reg [7:0] rem_t;
 
     always @(posedge clk) begin
-        if      (bin >= 12'd900) begin hundreds <= 4'd9; rem_h <= bin - 12'd900; end
+        if (bin >= 12'd900) begin hundreds <= 4'd9; rem_h <= bin - 12'd900; end
         else if (bin >= 12'd800) begin hundreds <= 4'd8; rem_h <= bin - 12'd800; end
         else if (bin >= 12'd700) begin hundreds <= 4'd7; rem_h <= bin - 12'd700; end
         else if (bin >= 12'd600) begin hundreds <= 4'd6; rem_h <= bin - 12'd600; end
@@ -243,9 +237,9 @@ module bin_to_bcd (
         else if (bin >= 12'd300) begin hundreds <= 4'd3; rem_h <= bin - 12'd300; end
         else if (bin >= 12'd200) begin hundreds <= 4'd2; rem_h <= bin - 12'd200; end
         else if (bin >= 12'd100) begin hundreds <= 4'd1; rem_h <= bin - 12'd100; end
-        else                     begin hundreds <= 4'd0; rem_h <= bin;           end
+        else begin hundreds <= 4'd0; rem_h <= bin; end
 
-        if      (rem_h >= 12'd90) begin tens <= 4'd9; rem_t <= rem_h[7:0] - 8'd90; end
+        if (rem_h >= 12'd90) begin tens <= 4'd9; rem_t <= rem_h[7:0] - 8'd90; end
         else if (rem_h >= 12'd80) begin tens <= 4'd8; rem_t <= rem_h[7:0] - 8'd80; end
         else if (rem_h >= 12'd70) begin tens <= 4'd7; rem_t <= rem_h[7:0] - 8'd70; end
         else if (rem_h >= 12'd60) begin tens <= 4'd6; rem_t <= rem_h[7:0] - 8'd60; end
@@ -254,32 +248,32 @@ module bin_to_bcd (
         else if (rem_h >= 12'd30) begin tens <= 4'd3; rem_t <= rem_h[7:0] - 8'd30; end
         else if (rem_h >= 12'd20) begin tens <= 4'd2; rem_t <= rem_h[7:0] - 8'd20; end
         else if (rem_h >= 12'd10) begin tens <= 4'd1; rem_t <= rem_h[7:0] - 8'd10; end
-        else                      begin tens <= 4'd0; rem_t <= rem_h[7:0];         end
+        else begin tens <= 4'd0; rem_t <= rem_h[7:0]; end
 
         ones <= rem_t[3:0];
     end
 endmodule
 
 module font_rom_8x8 (
-    input  wire       clk,
-    input  wire [4:0] char_code,
-    input  wire [2:0] row,
-    output reg  [7:0] pixels
+    input wire clk,
+    input wire [4:0] char_code,
+    input wire [2:0] row,
+    output reg [7:0] pixels
 );
     reg [63:0] glyph;
 
     always @(*) begin
         case (char_code)
-            5'd0:  glyph = 64'h3C_66_6E_76_66_66_3C_00;
-            5'd1:  glyph = 64'h18_38_18_18_18_18_7E_00;
-            5'd2:  glyph = 64'h3C_66_06_0C_30_60_7E_00;
-            5'd3:  glyph = 64'h3C_66_06_1C_06_66_3C_00;
-            5'd4:  glyph = 64'h0C_1C_2C_4C_7E_0C_0C_00;
-            5'd5:  glyph = 64'h7E_60_7C_06_06_66_3C_00;
-            5'd6:  glyph = 64'h1C_30_60_7C_66_66_3C_00;
-            5'd7:  glyph = 64'h7E_66_0C_18_18_18_18_00;
-            5'd8:  glyph = 64'h3C_66_66_3C_66_66_3C_00;
-            5'd9:  glyph = 64'h3C_66_66_3E_06_0C_38_00;
+            5'd0: glyph = 64'h3C_66_6E_76_66_66_3C_00;
+            5'd1: glyph = 64'h18_38_18_18_18_18_7E_00;
+            5'd2: glyph = 64'h3C_66_06_0C_30_60_7E_00;
+            5'd3: glyph = 64'h3C_66_06_1C_06_66_3C_00;
+            5'd4: glyph = 64'h0C_1C_2C_4C_7E_0C_0C_00;
+            5'd5: glyph = 64'h7E_60_7C_06_06_66_3C_00;
+            5'd6: glyph = 64'h1C_30_60_7C_66_66_3C_00;
+            5'd7: glyph = 64'h7E_66_0C_18_18_18_18_00;
+            5'd8: glyph = 64'h3C_66_66_3C_66_66_3C_00;
+            5'd9: glyph = 64'h3C_66_66_3E_06_0C_38_00;
             5'd10: glyph = 64'h18_3C_66_7E_66_66_66_00;
             5'd11: glyph = 64'h7C_66_66_7C_66_66_7C_00;
             5'd12: glyph = 64'h3C_66_60_60_60_66_3C_00;
@@ -318,22 +312,22 @@ module font_rom_8x8 (
 endmodule
 
 module piano_tiles_vga (
-    input  wire        clk_24mhz,
-    input  wire        video_on,
-    input  wire [9:0]  draw_x,
-    input  wire [9:0]  draw_y,
-    input  wire [15:0] row_grid,
-    input  wire [1:0]  game_state,
-    input  wire [11:0] score,
-    input  wire [11:0] high_score,
-    input  wire [5:0]  time_left,
-    input  wire        is_new_high,
-    output reg  [5:0]  vga_rgb
+    input wire clk_24mhz,
+    input wire video_on,
+    input wire [9:0] draw_x,
+    input wire [9:0] draw_y,
+    input wire [15:0] row_grid,
+    input wire [1:0] game_state,
+    input wire [11:0] score,
+    input wire [11:0] high_score,
+    input wire [5:0] time_left,
+    input wire is_new_high,
+    output reg [5:0] vga_rgb
 );
-    localparam STATE_START   = 2'd0;
-    localparam STATE_PLAY    = 2'd1;
+    localparam STATE_START = 2'd0;
+    localparam STATE_PLAY = 2'd1;
     localparam STATE_PENALTY = 2'd2;
-    localparam STATE_END     = 2'd3;
+    localparam STATE_END = 2'd3;
 
     localparam C_A = 5'd10, C_B = 5'd11, C_C = 5'd12, C_E = 5'd13;
     localparam C_G = 5'd14, C_H = 5'd15, C_I = 5'd16, C_K = 5'd17;
@@ -342,66 +336,66 @@ module piano_tiles_vga (
     localparam C_U = 5'd26, C_W = 5'd27, C_Y = 5'd28, C_SP = 5'd31;
 
     localparam X_START = 10'd120;
-    localparam X_END   = 10'd520;
+    localparam X_END = 10'd520;
 
     wire [3:0] sc_h, sc_t, sc_o;
     wire [3:0] hi_h, hi_t, hi_o;
     wire [3:0] tm_h, tm_t, tm_o;
 
-    bin_to_bcd u_bcd_sc (.clk(clk_24mhz), .bin(score),             .hundreds(sc_h), .tens(sc_t), .ones(sc_o));
-    bin_to_bcd u_bcd_hi (.clk(clk_24mhz), .bin(high_score),        .hundreds(hi_h), .tens(hi_t), .ones(hi_o));
+    bin_to_bcd u_bcd_sc (.clk(clk_24mhz), .bin(score), .hundreds(sc_h), .tens(sc_t), .ones(sc_o));
+    bin_to_bcd u_bcd_hi (.clk(clk_24mhz), .bin(high_score), .hundreds(hi_h), .tens(hi_t), .ones(hi_o));
     bin_to_bcd u_bcd_tm (.clk(clk_24mhz), .bin({6'd0, time_left}), .hundreds(tm_h), .tens(tm_t), .ones(tm_o));
 
-    reg  [4:0] char_code;
-    reg  [2:0] font_row;
-    reg  [2:0] font_col;
-    reg  [2:0] font_col_d1;
+    reg [4:0] char_code;
+    reg [2:0] font_row;
+    reg [2:0] font_col;
+    reg [2:0] font_col_d1;
     wire [7:0] font_pixels;
-    wire       text_pixel_on;
-    reg  [5:0] text_color;
-    reg  [5:0] text_color_d1;
+    wire text_pixel_on;
+    reg [5:0] text_color;
+    reg [5:0] text_color_d1;
 
     font_rom_8x8 u_font (
-        .clk       (clk_24mhz),
-        .char_code (char_code),
-        .row       (font_row),
-        .pixels    (font_pixels)
+        .clk(clk_24mhz),
+        .char_code(char_code),
+        .row(font_row),
+        .pixels(font_pixels)
     );
 
     always @(posedge clk_24mhz) begin
-        font_col_d1   <= font_col;
+        font_col_d1 <= font_col;
         text_color_d1 <= text_color;
     end
 
     assign text_pixel_on = font_pixels[3'd7 - font_col_d1];
 
     always @(*) begin
-        char_code  = C_SP;
-        font_row   = draw_y[2:0];
-        font_col   = draw_x[2:0];
+        char_code = C_SP;
+        font_row = draw_y[2:0];
+        font_col = draw_x[2:0];
         text_color = 6'b11_11_11;
 
         if (draw_y[9:3] == 7'd4 && draw_x[9:3] >= 7'd2 && draw_x[9:3] <= 7'd11) begin
-            font_col   = draw_x[2:0];
-            font_row   = draw_y[2:0];
+            font_col = draw_x[2:0];
+            font_row = draw_y[2:0];
             text_color = 6'b11_11_00;
             case (draw_x[6:3])
-                4'd2:  char_code = C_H;
-                4'd3:  char_code = C_I;
-                4'd4:  char_code = C_G;
-                4'd5:  char_code = C_H;
-                4'd6:  char_code = C_SP;
-                4'd7:  char_code = C_S;
-                4'd8:  char_code = C_C;
-                4'd9:  char_code = C_O;
+                4'd2: char_code = C_H;
+                4'd3: char_code = C_I;
+                4'd4: char_code = C_G;
+                4'd5: char_code = C_H;
+                4'd6: char_code = C_SP;
+                4'd7: char_code = C_S;
+                4'd8: char_code = C_C;
+                4'd9: char_code = C_O;
                 4'd10: char_code = C_R;
                 4'd11: char_code = C_E;
                 default: char_code = C_SP;
             endcase
         end
         else if (draw_y[9:4] == 6'd3 && draw_x[9:4] >= 6'd2 && draw_x[9:4] <= 6'd4) begin
-            font_col   = draw_x[3:1];
-            font_row   = draw_y[3:1];
+            font_col = draw_x[3:1];
+            font_row = draw_y[3:1];
             text_color = 6'b11_11_11;
             case (draw_x[5:4])
                 2'd2: char_code = {1'd0, hi_h};
@@ -411,8 +405,8 @@ module piano_tiles_vga (
             endcase
         end
         else if (draw_y[9:3] == 7'd11 && draw_x[9:3] >= 7'd4 && draw_x[9:3] <= 7'd8) begin
-            font_col   = draw_x[2:0];
-            font_row   = draw_y[2:0];
+            font_col = draw_x[2:0];
+            font_row = draw_y[2:0];
             text_color = 6'b00_11_11;
             case (draw_x[6:3])
                 4'd4: char_code = C_S;
@@ -424,8 +418,8 @@ module piano_tiles_vga (
             endcase
         end
         else if (draw_y[9:4] == 6'd7 && draw_x[9:4] >= 6'd2 && draw_x[9:4] <= 6'd4) begin
-            font_col   = draw_x[3:1];
-            font_row   = draw_y[3:1];
+            font_col = draw_x[3:1];
+            font_row = draw_y[3:1];
             text_color = 6'b11_11_11;
             case (draw_x[5:4])
                 2'd2: char_code = {1'd0, sc_h};
@@ -436,8 +430,8 @@ module piano_tiles_vga (
         end
         else if ((game_state == STATE_PLAY || game_state == STATE_PENALTY) &&
                  draw_y[9:3] == 7'd4 && draw_x[9:3] >= 7'd70 && draw_x[9:3] <= 7'd73) begin
-            font_col   = draw_x[2:0];
-            font_row   = draw_y[2:0];
+            font_col = draw_x[2:0];
+            font_row = draw_y[2:0];
             text_color = 6'b11_10_00;
             case (draw_x[4:3])
                 2'd2: char_code = C_T;
@@ -448,8 +442,8 @@ module piano_tiles_vga (
         end
         else if ((game_state == STATE_PLAY || game_state == STATE_PENALTY) &&
                  draw_y[9:4] == 6'd3 && (draw_x[9:4] == 6'd35 || draw_x[9:4] == 6'd36)) begin
-            font_col   = draw_x[3:1];
-            font_row   = draw_y[3:1];
+            font_col = draw_x[3:1];
+            font_row = draw_y[3:1];
             text_color = (time_left <= 6'd10) ? 6'b11_00_00 : 6'b11_11_11;
             case (draw_x[4])
                 1'b1: char_code = {1'd0, tm_t};
@@ -458,15 +452,15 @@ module piano_tiles_vga (
         end
         else if (game_state == STATE_START &&
                  draw_y[9:5] == 5'd5 && draw_x[9:5] >= 5'd5 && draw_x[9:5] <= 5'd15) begin
-            font_col   = draw_x[4:2];
-            font_row   = draw_y[4:2];
+            font_col = draw_x[4:2];
+            font_row = draw_y[4:2];
             text_color = 6'b11_11_11;
             case (draw_x[8:5])
-                4'd5:  char_code = C_P;
-                4'd6:  char_code = C_I;
-                4'd7:  char_code = C_A;
-                4'd8:  char_code = C_N;
-                4'd9:  char_code = C_O;
+                4'd5: char_code = C_P;
+                4'd6: char_code = C_I;
+                4'd7: char_code = C_A;
+                4'd8: char_code = C_N;
+                4'd9: char_code = C_O;
                 4'd10: char_code = C_SP;
                 4'd11: char_code = C_T;
                 4'd12: char_code = C_I;
@@ -478,8 +472,8 @@ module piano_tiles_vga (
         end
         else if (game_state == STATE_START &&
                  draw_y[9:3] == 7'd30 && draw_x[9:3] >= 7'd28 && draw_x[9:3] <= 7'd52) begin
-            font_col   = draw_x[2:0];
-            font_row   = draw_y[2:0];
+            font_col = draw_x[2:0];
+            font_row = draw_y[2:0];
             text_color = 6'b00_11_11;
             case (draw_x[8:3])
                 6'd28: char_code = C_P;
@@ -512,8 +506,8 @@ module piano_tiles_vga (
         end
         else if (game_state == STATE_END && is_new_high &&
                  draw_y[9:4] == 6'd10 && draw_x[9:4] >= 6'd14 && draw_x[9:4] <= 6'd26) begin
-            font_col   = draw_x[3:1];
-            font_row   = draw_y[3:1];
+            font_col = draw_x[3:1];
+            font_row = draw_y[3:1];
             text_color = 6'b11_11_00;
             case (draw_x[8:4])
                 5'd14: char_code = C_N;
@@ -534,8 +528,8 @@ module piano_tiles_vga (
         end
         else if (game_state == STATE_END && !is_new_high &&
                  draw_y[9:4] == 6'd10 && draw_x[9:4] >= 6'd18 && draw_x[9:4] <= 6'd22) begin
-            font_col   = draw_x[3:1];
-            font_row   = draw_y[3:1];
+            font_col = draw_x[3:1];
+            font_row = draw_y[3:1];
             text_color = 6'b11_11_11;
             case (draw_x[8:4])
                 5'd18: char_code = C_S;
@@ -548,11 +542,11 @@ module piano_tiles_vga (
         end
         else if (game_state == STATE_END &&
                  draw_y[9:5] == 5'd6 && draw_x[9:5] >= 5'd9 && draw_x[9:5] <= 5'd11) begin
-            font_col   = draw_x[4:2];
-            font_row   = draw_y[4:2];
+            font_col = draw_x[4:2];
+            font_row = draw_y[4:2];
             text_color = is_new_high ? 6'b00_11_00 : 6'b11_11_11;
             case (draw_x[8:5])
-                4'd9:  char_code = {1'd0, sc_h};
+                4'd9: char_code = {1'd0, sc_h};
                 4'd10: char_code = {1'd0, sc_t};
                 4'd11: char_code = {1'd0, sc_o};
                 default: char_code = C_SP;
@@ -560,8 +554,8 @@ module piano_tiles_vga (
         end
         else if (game_state == STATE_END &&
                  draw_y[9:3] == 7'd32 && draw_x[9:3] >= 7'd27 && draw_x[9:3] <= 7'd53) begin
-            font_col   = draw_x[2:0];
-            font_row   = draw_y[2:0];
+            font_col = draw_x[2:0];
+            font_row = draw_y[2:0];
             text_color = 6'b00_11_11;
             case (draw_x[8:3])
                 6'd27: char_code = C_P;
@@ -597,24 +591,27 @@ module piano_tiles_vga (
     end
 
     wire [9:0] rel_x;
-    reg  [1:0] cur_col;
-    reg  [1:0] cur_row;
-    reg  [3:0] active_row_bits;
-    wire       is_grid_line;
-    wire       is_active_tile;
+    reg [1:0] cur_col;
+    reg [1:0] cur_row;
+    reg [6:0] tile_x;
+    reg [6:0] tile_y;
+    reg [3:0] active_row_bits;
+    wire is_grid_line;
+    wire is_active_tile;
+    reg is_arrow_pixel;
 
     assign rel_x = draw_x - X_START;
 
     always @(*) begin
-        if      (rel_x < 10'd100) cur_col = 2'd0;
-        else if (rel_x < 10'd200) cur_col = 2'd1;
-        else if (rel_x < 10'd300) cur_col = 2'd2;
-        else                      cur_col = 2'd3;
+        if (rel_x < 10'd100) begin cur_col = 2'd0; tile_x = rel_x[6:0]; end
+        else if (rel_x < 10'd200) begin cur_col = 2'd1; tile_x = rel_x - 10'd100; end
+        else if (rel_x < 10'd300) begin cur_col = 2'd2; tile_x = rel_x - 10'd200; end
+        else begin cur_col = 2'd3; tile_x = rel_x - 10'd300; end
 
-        if      (draw_y < 10'd120) cur_row = 2'd3;
-        else if (draw_y < 10'd240) cur_row = 2'd2;
-        else if (draw_y < 10'd360) cur_row = 2'd1;
-        else                       cur_row = 2'd0;
+        if (draw_y < 10'd120) begin cur_row = 2'd3; tile_y = draw_y[6:0]; end
+        else if (draw_y < 10'd240) begin cur_row = 2'd2; tile_y = draw_y - 10'd120; end
+        else if (draw_y < 10'd360) begin cur_row = 2'd1; tile_y = draw_y - 10'd240; end
+        else begin cur_row = 2'd0; tile_y = draw_y - 10'd360; end
 
         case (cur_row)
             2'd0: active_row_bits = row_grid[3:0];
@@ -624,9 +621,39 @@ module piano_tiles_vga (
         endcase
     end
 
-    assign is_grid_line   = (rel_x == 10'd0)   || (rel_x == 10'd100) ||
-                            (rel_x == 10'd200) || (rel_x == 10'd300) || (rel_x == 10'd399) ||
-                            (draw_y == 10'd120)|| (draw_y == 10'd240)|| (draw_y == 10'd360);
+    always @(*) begin
+        is_arrow_pixel = 1'b0;
+        case (cur_col)
+            2'd0: begin
+                if ((tile_x >= 7'd52 && tile_x <= 7'd74 && tile_y >= 7'd54 && tile_y <= 7'd66) ||
+                    (tile_x >= 7'd26 && tile_x < 7'd52 &&
+                     tile_y >= (7'd60 - (tile_x - 7'd26)) && tile_y <= (7'd60 + (tile_x - 7'd26))))
+                    is_arrow_pixel = 1'b1;
+            end
+            2'd1: begin
+                if ((tile_x >= 7'd44 && tile_x <= 7'd56 && tile_y >= 7'd32 && tile_y <= 7'd62) ||
+                    (tile_y > 7'd62 && tile_y <= 7'd88 &&
+                     tile_x >= (7'd50 - (7'd88 - tile_y)) && tile_x <= (7'd50 + (7'd88 - tile_y))))
+                    is_arrow_pixel = 1'b1;
+            end
+            2'd2: begin
+                if ((tile_x >= 7'd44 && tile_x <= 7'd56 && tile_y >= 7'd58 && tile_y <= 7'd88) ||
+                    (tile_y >= 7'd32 && tile_y < 7'd58 &&
+                     tile_x >= (7'd50 - (tile_y - 7'd32)) && tile_x <= (7'd50 + (tile_y - 7'd32))))
+                    is_arrow_pixel = 1'b1;
+            end
+            2'd3: begin
+                if ((tile_x >= 7'd26 && tile_x <= 7'd48 && tile_y >= 7'd54 && tile_y <= 7'd66) ||
+                    (tile_x > 7'd48 && tile_x <= 7'd74 &&
+                     tile_y >= (7'd60 - (7'd74 - tile_x)) && tile_y <= (7'd60 + (7'd74 - tile_x))))
+                    is_arrow_pixel = 1'b1;
+            end
+        endcase
+    end
+
+    assign is_grid_line = (rel_x == 10'd0) || (rel_x == 10'd100) ||
+                          (rel_x == 10'd200) || (rel_x == 10'd300) || (rel_x == 10'd399) ||
+                          (draw_y == 10'd120) || (draw_y == 10'd240) || (draw_y == 10'd360);
 
     assign is_active_tile = active_row_bits[cur_col];
 
@@ -647,7 +674,10 @@ module piano_tiles_vga (
             vga_rgb = 6'b10_10_10;
         end
         else if (is_active_tile) begin
-            vga_rgb = (game_state == STATE_PENALTY) ? 6'b11_00_00 : 6'b00_00_00;
+            if (is_arrow_pixel)
+                vga_rgb = 6'b11_11_11;
+            else
+                vga_rgb = (game_state == STATE_PENALTY) ? 6'b11_00_00 : 6'b00_00_00;
         end
         else begin
             vga_rgb = (cur_row == 2'd0) ? 6'b10_11_11 : 6'b11_11_11;
@@ -656,51 +686,46 @@ module piano_tiles_vga (
 endmodule
 
 module nes (
-    input  wire       clk_48mhz,
-    input  wire       data,
-    output reg        latch,
-    output reg        controller_clk,
-    output reg  [3:0] btn
+    input wire clk_48mhz,
+    input wire data,
+    output reg latch,
+    output reg controller_clk,
+    output reg [3:0] btn
 );
-    reg  [7:0]  shift_reg;
-    reg  [20:0] counter = 21'd0;
-    wire [7:0]  step;
-    reg         prev_clk_bit;
-    wire        rising_edge;
-    wire        falling_edge;
+    reg [7:0] shift_reg;
+    reg [20:0] counter = 21'd0;
+    wire [7:0] step;
+    reg prev_clk_bit;
+    wire rising_edge;
+    wire falling_edge;
 
     always @(posedge clk_48mhz) begin
-        counter      <= counter + 21'd1;
+        counter <= counter + 21'd1;
         prev_clk_bit <= counter[9];
     end
 
-    assign step         = counter[17:10];
-    assign rising_edge  = counter[9] && !prev_clk_bit;
+    assign step = counter[17:10];
+    assign rising_edge = counter[9] && !prev_clk_bit;
     assign falling_edge = !counter[9] && prev_clk_bit;
 
     always @(posedge clk_48mhz) begin
         if (step == 8'd0) begin
-            // Pulse LATCH high (~21 us) to load all 8 buttons
-            latch          <= 1'b1;
+            latch <= 1'b1;
             controller_clk <= 1'b0;
         end else if (step >= 8'd1 && step <= 8'd8) begin
-            latch          <= 1'b0;
+            latch <= 1'b0;
             controller_clk <= counter[9];
-            // Sample DATA while controller_clk is LOW (right before the rising edge shifts the next bit)
-            // Step 1 = A, Step 2 = B, Step 3 = Select, Step 4 = Start,
-            // Step 5 = Up, Step 6 = Down, Step 7 = Left, Step 8 = Right
             if (rising_edge) begin
                 shift_reg <= {shift_reg[6:0], data};
             end
         end else begin
-            latch          <= 1'b0;
+            latch <= 1'b0;
             controller_clk <= 1'b0;
             if (step == 8'd9 && rising_edge) begin
-                // [7]=A, [6]=B, [5]=Select, [4]=Start, [3]=Up, [2]=Down, [1]=Left, [0]=Right
-                btn[0] <= ~shift_reg[1]; // Left  -> Col 0
-                btn[1] <= ~shift_reg[2]; // Down  -> Col 1
-                btn[2] <= ~shift_reg[3]; // Up    -> Col 2
-                btn[3] <= ~shift_reg[0]; // Right -> Col 3
+                btn[0] <= ~shift_reg[1];
+                btn[1] <= ~shift_reg[2];
+                btn[2] <= ~shift_reg[3];
+                btn[3] <= ~shift_reg[0];
             end
         end
     end
