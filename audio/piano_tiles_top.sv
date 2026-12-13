@@ -10,6 +10,7 @@ module piano_tiles_top (
 );
 
     wire        clk_48mhz;
+    wire [3:0]  nes_clean;
     reg         clk_24mhz = 1'b0;
     reg  [3:0]  por_cnt   = 4'd0;
     wire        por_reset;
@@ -57,7 +58,7 @@ module piano_tiles_top (
     assign btn_inv      = ~btn_raw;
     // Ignore NES if unplugged/floating low (all 4 bits high at once)
     assign nes_btn      = (nes_btn_raw == 4'b1111) ? 4'b0000 : nes_btn_raw;
-    assign btn_combined = btn_clean | nes_btn;
+    assign btn_combined = btn_clean | nes_clean;
     assign rst          = por_reset || (&btn_clean);
 
     genvar i;
@@ -71,7 +72,16 @@ module piano_tiles_top (
             );
         end
     endgenerate
-
+    generate
+        for (i = 0; i < 4; i = i + 1) begin : gen_nes_debouncers
+            debouncer u_nes_deb (
+                .clk     (clk_24mhz),
+                .reset   (por_reset),
+                .btn_in  (nes_btn[i]),
+                .btn_out (nes_clean[i])
+            );
+        end
+    endgenerate
     nes u_nes (
         .clk_48mhz      (clk_48mhz),
         .data           (data),
