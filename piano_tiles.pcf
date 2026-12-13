@@ -4,6 +4,7 @@ set_io -nowarn -pullup yes btn_raw[1] 44
 set_io -nowarn -pullup yes btn_raw[2] 6
 set_io -nowarn -pullup yes btn_raw[3] 9
 
+
 # Optional dedicated reset button (active-low)
 set_io -nowarn -pullup yes rst_btn    28
 
@@ -21,3 +22,6 @@ set_io -nowarn vga_rgb[0] 26   # Blue LSB  (B0)
 set_io -nowarn latch          20
 set_io -nowarn controller_clk 12
 set_io -nowarn -pullup yes data 13
+
+#Audio Output
+set_io audio 2
