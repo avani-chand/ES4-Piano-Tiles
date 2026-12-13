@@ -278,7 +278,7 @@ always_ff @(posedge controller_clk) begin
     end
 end
 
-assign btn[3:0] = ~register[7:4];
+	assign btn[3:0] = ~register[3:0];
 
 endmodule
 
