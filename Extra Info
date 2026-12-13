@@ -1,2 +1,8 @@
 Extra Info
 
+$env:PATH = "$env:USERPROFILE\.apio\packages\oss-cad-suite\bin;$env:USERPROFILE\.apio\packages\oss-cad-suite\lib;$env:PATH"
+mkdir -Force _build/default | Out-Null
+yosys -p "synth_ice40 -top piano_tiles_top -json _build/default/hardware.json" -DSYNTHESIZE piano_tiles_modules.v piano_tiles_top.v
+nextpnr-ice40 --up5k --package sg48 --json _build/default/hardware.json --pcf piano_tiles.pcf --asc _build/default/hardware.asc --freq 24
+icepack _build/default/hardware.asc _build/default/hardware.bin
+iceprog _build/default/hardware.bin
