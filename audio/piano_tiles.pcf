@@ -1,0 +1,27 @@
+# Physical Pushbuttons (active-low)
+set_io -nowarn -pullup yes btn_raw[0] 4
+set_io -nowarn -pullup yes btn_raw[1] 44
+set_io -nowarn -pullup yes btn_raw[2] 6
+set_io -nowarn -pullup yes btn_raw[3] 9
+
+
+# Optional dedicated reset button (active-low)
+set_io -nowarn -pullup yes rst_btn    28
+
+# VGA Output
+set_io -nowarn hsync      25
+set_io -nowarn vsync      23
+set_io -nowarn vga_rgb[5] 37   # Red MSB   (R1)
+set_io -nowarn vga_rgb[4] 31   # Red LSB   (R0)
+set_io -nowarn vga_rgb[3] 35   # Green MSB (G1)
+set_io -nowarn vga_rgb[2] 32   # Green LSB (G0)
+set_io -nowarn vga_rgb[1] 27   # Blue MSB  (B1)
+set_io -nowarn vga_rgb[0] 26   # Blue LSB  (B0)
+
+# NES Controller (moved off VGA pins 25, 23, 26)
+set_io -nowarn latch          20
+set_io -nowarn controller_clk 12
+set_io -nowarn -pullup yes data 13
+
+#Audio Output
+set_io -nowarn audio 2
