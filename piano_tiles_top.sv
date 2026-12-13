@@ -1,28 +1,37 @@
 module piano_tiles_top (
-    input logic data
-    // input  logic [3:0] btn_raw,    // Pins 4, 44, 6, 9 (active-low: pulled up to 1, pressed = 0)
-    output logic latch,
-    output logic controller_clk,
-    output logic       hsync,
-    output logic       vsync,
-    output logic [5:0] vga_rgb
+    input  wire [3:0] btn_raw,
+    input  wire       data,
+    output wire       latch,
+    output wire       controller_clk,
+    output wire       hsync,
+    output wire       vsync,
+    output wire [5:0] vga_rgb
 );
 
-    logic            clk_48mhz;
-    logic            clk_24mhz;
-    logic [3:0]      por_cnt = 4'd0;
-    logic            por_reset;
-    logic            rst;
-    logic [3:0]      btn_inv;
-    logic [3:0]      btn_clean;
-    logic [3:0]      rand_one_hot;
-    logic [3:0][3:0] row_grid;
-    logic            game_over;
-    logic            video_on;
-    logic [9:0]      draw_x, draw_y;
-    logic [3:0]      btn;
+    wire        clk_48mhz;
+    reg         clk_24mhz = 1'b0;
+    reg  [3:0]  por_cnt   = 4'd0;
+    wire        por_reset;
+    wire        rst;
 
-    // Internal 48 MHz Oscillator
+    wire [3:0]  btn_inv;
+    wire [3:0]  btn_clean;
+    wire [3:0]  nes_btn_raw;
+    wire [3:0]  nes_btn;
+    wire [3:0]  btn_combined;
+    wire [3:0]  rand_one_hot;
+    wire [15:0] row_grid;
+
+    wire [1:0]  game_state;
+    wire [11:0] score;
+    wire [11:0] high_score;
+    wire [5:0]  time_left;
+    wire        is_new_high;
+
+    wire        video_on;
+    wire [9:0]  draw_x;
+    wire [9:0]  draw_y;
+
     SB_HFOSC #(
         .CLKHF_DIV("0b00")
     ) osc (
@@ -33,28 +42,25 @@ module piano_tiles_top (
         .TRIM5   (1'b0), .TRIM6(1'b0), .TRIM7(1'b0), .TRIM8(1'b0), .TRIM9(1'b0)
     );
 
-    // 24 MHz Pixel Clock
-    always_ff @(posedge clk_48mhz) begin
+    always @(posedge clk_48mhz) begin
         clk_24mhz <= ~clk_24mhz;
     end
 
-    //Automatic Power-On Reset (holds rst=1 for 15 cycles after programming)
-    always_ff @(posedge clk_24mhz) begin
+    always @(posedge clk_24mhz) begin
         if (por_cnt != 4'hF)
             por_cnt <= por_cnt + 4'd1;
     end
     assign por_reset = (por_cnt != 4'hF);
 
-    //Invert active-low physical buttons
-    assign btn_inv = ~btn_raw;
+    assign btn_inv      = ~btn_raw;
+    // Ignore NES if unplugged/floating low (all 4 bits high at once)
+    assign nes_btn      = (nes_btn_raw == 4'b1111) ? 4'b0000 : nes_btn_raw;
+    assign btn_combined = btn_clean | nes_btn;
+    assign rst          = por_reset || (&btn_clean);
 
-    //Reset on power-up OR if you press all 4 buttons together to restart
-    assign rst = por_reset || (&btn_clean);
-
-    //Button Debouncers (only reset on power-on so they still read buttons)
     genvar i;
     generate
-        for (i = 0; i < 4; i++) begin : gen_debouncers
+        for (i = 0; i < 4; i = i + 1) begin : gen_debouncers
             debouncer u_deb (
                 .clk     (clk_24mhz),
                 .reset   (por_reset),
@@ -64,7 +70,14 @@ module piano_tiles_top (
         end
     endgenerate
 
-    //Randomizer
+    nes u_nes (
+        .clk_48mhz      (clk_48mhz),
+        .data           (data),
+        .latch          (latch),
+        .controller_clk (controller_clk),
+        .btn            (nes_btn_raw)
+    );
+
     random_note2 note_generator (
         .clk         (clk_24mhz),
         .reset       (por_reset),
@@ -72,17 +85,19 @@ module piano_tiles_top (
         .out         (rand_one_hot)
     );
 
-    //Core Game Logic
     piano_tiles_core u_core (
         .clk          (clk_24mhz),
         .reset        (rst),
-        .btn          (btn_clean),
+        .btn          (btn_combined),
         .rand_one_hot (rand_one_hot),
         .row_grid     (row_grid),
-        .game_over    (game_over)
+        .game_state   (game_state),
+        .score        (score),
+        .high_score   (high_score),
+        .time_left    (time_left),
+        .is_new_high  (is_new_high)
     );
 
-    //VGA Sync
     vga_sync u_vga_sync (
         .clk_24mhz (clk_24mhz),
         .reset     (por_reset),
@@ -93,22 +108,18 @@ module piano_tiles_top (
         .draw_y    (draw_y)
     );
 
-    //VGA Pixel Renderer
     piano_tiles_vga u_vga_draw (
-        .clk_24mhz (clk_24mhz),
-        .video_on  (video_on),
-        .draw_x    (draw_x),
-        .draw_y    (draw_y),
-        .row_grid  (row_grid),
-        .game_over (game_over),
-        .vga_rgb   (vga_rgb)
-    );
-
-    //NES input
-    nes (
-        .data(data), 
-        .btn(btn)
-    
+        .clk_24mhz   (clk_24mhz),
+        .video_on    (video_on),
+        .draw_x      (draw_x),
+        .draw_y      (draw_y),
+        .row_grid    (row_grid),
+        .game_state  (game_state),
+        .score       (score),
+        .high_score  (high_score),
+        .time_left   (time_left),
+        .is_new_high (is_new_high),
+        .vga_rgb     (vga_rgb)
     );
 
 endmodule
