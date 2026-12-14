@@ -1,3 +1,4 @@
+// 16-bit LFSR that picks one random column (one-hot) for each new tile row
 module random_note2 (
     input wire clk,
     input wire reset,
@@ -22,6 +23,7 @@ module random_note2 (
     end
 endmodule
 
+// 2-FF synchronizer and ~11 ms switch debouncer
 module debouncer (
     input wire clk,
     input wire reset,
@@ -54,6 +56,7 @@ module debouncer (
     end
 endmodule
 
+// Game FSM: handles start/end screens, 60s countdown, tile shifting, and 2s misclick penalty
 module piano_tiles_core (
     input wire clk,
     input wire reset,
@@ -81,6 +84,7 @@ module piano_tiles_core (
     reg [25:0] penalty_cnt;
     reg [11:0] prev_high_score;
 
+    // Rising-edge detector so holding a button counts as one tap
     always @(posedge clk) begin
         if (reset)
             btn_prev <= 4'b0000;
@@ -104,6 +108,7 @@ module piano_tiles_core (
         end else begin
             correct_hit <= 1'b0;
             case (game_state)
+                // Wait for any button press to start a new 60s round
                 STATE_START: begin
                     if (btn_pulse != 4'b0000) begin
                         row_grid <= {4'b1000, 4'b0010, 4'b0100, 4'b0001};
@@ -116,7 +121,9 @@ module piano_tiles_core (
                         game_state <= STATE_PLAY;
                     end
                 end
+                // Active gameplay and misclick lockout
                 STATE_PLAY, STATE_PENALTY: begin
+                    // 1-second timer tick
                     if (sec_cnt == ONE_SEC_CYCLES - 25'd1) begin
                         sec_cnt <= 25'd0;
                         if (time_left <= 6'd1) begin
@@ -128,8 +135,10 @@ module piano_tiles_core (
                     end else begin
                         sec_cnt <= sec_cnt + 25'd1;
                     end
+
                     if (!(sec_cnt == ONE_SEC_CYCLES - 25'd1 && time_left <= 6'd1)) begin
                         if (game_state == STATE_PENALTY) begin
+                            // Lock out inputs for 2 seconds on a wrong press
                             if (penalty_cnt >= TWO_SEC_CYCLES - 26'd1) begin
                                 penalty_cnt <= 26'd0;
                                 game_state <= STATE_PLAY;
@@ -137,6 +146,7 @@ module piano_tiles_core (
                                 penalty_cnt <= penalty_cnt + 26'd1;
                             end
                         end else begin
+                            // Check button tap against bottom row (row_grid[3:0])
                             if (btn_pulse != 4'b0000) begin
                                 if (btn_pulse == row_grid[3:0]) begin
                                     row_grid <= {rand_one_hot, row_grid[15:4]};
@@ -158,6 +168,7 @@ module piano_tiles_core (
                         end
                     end
                 end
+                // Game over screen: press any button to return to title
                 STATE_END: begin
                     if (btn_pulse != 4'b0000) begin
                         game_state <= STATE_START;
@@ -169,6 +180,7 @@ module piano_tiles_core (
     end
 endmodule
 
+// 640x480 @ 60 Hz VGA sync and pixel coordinate generator
 module vga_sync (
     input wire clk_24mhz,
     input wire reset,
@@ -217,6 +229,7 @@ module vga_sync (
     assign draw_y = v_count;
 endmodule
 
+// Converts a 12-bit binary number (0-999) into 3 BCD digits for display
 module bin_to_bcd (
     input wire clk,
     input wire [11:0] bin,
@@ -254,6 +267,7 @@ module bin_to_bcd (
     end
 endmodule
 
+// 8x8 bitmap font ROM for digits 0-9 and HUD/menu letters
 module font_rom_8x8 (
     input wire clk,
     input wire [4:0] char_code,
@@ -311,6 +325,7 @@ module font_rom_8x8 (
     end
 endmodule
 
+// VGA pixel shader: draws HUD text, 4x4 tile grid, directional arrows, and menus
 module piano_tiles_vga (
     input wire clk_24mhz,
     input wire video_on,
@@ -342,6 +357,7 @@ module piano_tiles_vga (
     wire [3:0] hi_h, hi_t, hi_o;
     wire [3:0] tm_h, tm_t, tm_o;
 
+    // Convert score, high score, and remaining time to BCD digits
     bin_to_bcd u_bcd_sc (.clk(clk_24mhz), .bin(score), .hundreds(sc_h), .tens(sc_t), .ones(sc_o));
     bin_to_bcd u_bcd_hi (.clk(clk_24mhz), .bin(high_score), .hundreds(hi_h), .tens(hi_t), .ones(hi_o));
     bin_to_bcd u_bcd_tm (.clk(clk_24mhz), .bin({6'd0, time_left}), .hundreds(tm_h), .tens(tm_t), .ones(tm_o));
@@ -362,6 +378,7 @@ module piano_tiles_vga (
         .pixels(font_pixels)
     );
 
+    // Delay column and color by 1 cycle to match registered font ROM output
     always @(posedge clk_24mhz) begin
         font_col_d1 <= font_col;
         text_color_d1 <= text_color;
@@ -369,6 +386,7 @@ module piano_tiles_vga (
 
     assign text_pixel_on = font_pixels[3'd7 - font_col_d1];
 
+    // Map screen coordinates to HUD and menu text characters
     always @(*) begin
         char_code = C_SP;
         font_row = draw_y[2:0];
@@ -602,6 +620,7 @@ module piano_tiles_vga (
 
     assign rel_x = draw_x - X_START;
 
+    // Determine current 4x4 grid cell and local (tile_x, tile_y) pixel offset
     always @(*) begin
         if (rel_x < 10'd100) begin cur_col = 2'd0; tile_x = rel_x[6:0]; end
         else if (rel_x < 10'd200) begin cur_col = 2'd1; tile_x = rel_x - 10'd100; end
@@ -621,6 +640,7 @@ module piano_tiles_vga (
         endcase
     end
 
+    // Draw directional arrows inside tiles: Col 0=Left, Col 1=Down, Col 2=Up, Col 3=Right
     always @(*) begin
         is_arrow_pixel = 1'b0;
         case (cur_col)
@@ -657,6 +677,7 @@ module piano_tiles_vga (
 
     assign is_active_tile = active_row_bits[cur_col];
 
+    // Final RGB pixel color priority mux
     always @(*) begin
         if (!video_on) begin
             vga_rgb = 6'b00_00_00;
@@ -685,6 +706,7 @@ module piano_tiles_vga (
     end
 endmodule
 
+// Synchronous NES controller reader: pulses latch, clocks 8 bits, and maps D-pad
 module nes (
     input wire clk_48mhz,
     input wire data,
@@ -710,9 +732,11 @@ module nes (
 
     always @(posedge clk_48mhz) begin
         if (step == 8'd0) begin
+            // Load parallel button states into NES shift register
             latch <= 1'b1;
             controller_clk <= 1'b0;
         end else if (step >= 8'd1 && step <= 8'd8) begin
+            // Shift out 8 button bits (A, B, Sel, Start, Up, Down, Left, Right)
             latch <= 1'b0;
             controller_clk <= counter[9];
             if (rising_edge) begin
@@ -722,6 +746,7 @@ module nes (
             latch <= 1'b0;
             controller_clk <= 1'b0;
             if (step == 8'd9 && rising_edge) begin
+                // Map active-low D-pad bits to columns 0-3 (Left, Down, Up, Right)
                 btn[0] <= ~shift_reg[1];
                 btn[1] <= ~shift_reg[2];
                 btn[2] <= ~shift_reg[3];
