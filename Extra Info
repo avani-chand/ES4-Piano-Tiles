@@ -6,3 +6,15 @@ yosys -p "synth_ice40 -top piano_tiles_top -json _build/default/hardware.json" -
 nextpnr-ice40 --up5k --package sg48 --json _build/default/hardware.json --pcf piano_tiles.pcf --asc _build/default/hardware.asc --freq 24
 icepack _build/default/hardware.asc _build/default/hardware.bin
 iceprog _build/default/hardware.bin
+
+
+
+yosys -p "synth_ice40 -top piano_tiles_top -json hardware.json" piano_tiles_audio.sv piano_tiles_modules.sv piano_tiles_top.sv
+nextpnr-ice40 --up5k --package sg48 --json hardware.json --pcf piano_tiles.pcf --asc hardware.asc
+icepack hardware.asc hardware.bin
+iceprog hardware.bin
+
+yosys -p "synth_ice40 -top piano_tiles_top -json hardware.json" piano_tiles_audio.sv piano_tiles_modules.sv piano_tiles_top.sv
+nextpnr-ice40 --up5k --package sg48 --json hardware.json --pcf piano_tiles.pcf --asc hardware.asc
+icepack hardware.asc hardware.bin
+iceprog hardware.bin
